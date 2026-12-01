@@ -8,35 +8,35 @@ from xml.sax.saxutils import escape
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "images")
 DATA = "definitions 2026.11.18.1"
-# (family, ids with BMW names, unique CAFD ids, [(main series, cars, ids with names, CAFD ids), ...])
+# (family, ids with BMW names, unique CAFD ids, [(main series, chassis codes, ids with names, CAFD ids), ...])
 GROUPS = [
     ("G-chassis", 120, 143, [
-        ("G029", "Z4", 57, 58),
-        ("G042", "2 Series Coupé, M2", 53, 54),
-        ("J029", "Supra", 50, 51),
-        ("G015", "8 Series", 77, 79),
-        ("G020", "3/4 Series, i4, M3/M4", 89, 93),
-        ("G001", "X3, X4", 89, 94),
-        ("G011", "7 Series (G11/G12)", 102, 108),
-        ("G030", "5/6 Series, M5", 93, 99),
-        ("G038", "5 Series long (China)", 78, 84),
-        ("G008", "iX3", 76, 82),
-        ("G005", "X5, X6, X5 M", 88, 98),
-        ("G007", "X7", 81, 92),
-        ("G060", "5 Series (G60)", 4, 7),
-        ("G070", "7 Series (G70)", 3, 7),
-        ("U006", "2 Series Active Tourer (U06)", 3, 8),
+        ("G029", "G29", 57, 58),
+        ("G042", "G42, G87", 53, 54),
+        ("J029", "J29", 50, 51),
+        ("G015", "G14-G16, F91-F93", 77, 79),
+        ("G020", "G20-G23, G26/G28, G80-G83", 89, 93),
+        ("G001", "G01/G02, F97/F98", 89, 94),
+        ("G011", "G11/G12", 102, 108),
+        ("G030", "G30-G32, F90", 93, 99),
+        ("G038", "G38", 78, 84),
+        ("G008", "G08", 76, 82),
+        ("G005", "G05/G06/G18, F95/F96", 88, 98),
+        ("G007", "G07/G09", 81, 92),
+        ("G060", "G60/G61/G68/G90/G99", 4, 7),
+        ("G070", "G70/G73", 3, 7),
+        ("U006", "U06/U10-U12", 3, 8),
     ]),
     ("F-chassis", 240, 254, [
-        ("F001", "7 Series F01/F02", 130, 130),
-        ("F010", "5/6 Series F10-F13, M5/M6", 127, 127),
-        ("F025", "X3/X4 F25/F26", 87, 87),
-        ("F030", "3/4 Series F30-F36, M3/M4", 94, 94),
-        ("F015", "X5/X6 F15/F16, X5 M/X6 M", 86, 87),
-        ("F020", "1/2 Series F20-F23, M2", 79, 80),
-        ("F045", "2 Active/Gran Tourer", 52, 56),
-        ("F056", "MINI F54-F60", 57, 64),
-        ("F040", "1 Series F40, 2 Gran Coupé", 48, 54),
+        ("F001", "F01-F04, F07, RR04-RR06", 130, 130),
+        ("F010", "F06, F10-F13, F18", 127, 127),
+        ("F025", "F25/F26", 87, 87),
+        ("F030", "F30-F36, F80/F82/F83", 94, 94),
+        ("F015", "F15/F16/F85/F86", 86, 87),
+        ("F020", "F20-F23, F87", 79, 80),
+        ("F045", "F39/F45/F46/F48/F49/F52", 52, 56),
+        ("F056", "F54-F57, F60", 57, 64),
+        ("F040", "F40/F44", 48, 54),
     ]),
 ]
 
@@ -50,7 +50,7 @@ THEMES = {
 }
 
 W, PAD = 760, 24
-LABEL_W = 250          # series code + cars
+LABEL_W = 250          # main series + chassis codes
 BAR_X = PAD + LABEL_W
 BAR_W = 330            # 100 %
 ROW_H, BAR_H = 26, 14
@@ -78,8 +78,8 @@ def layout():
             y += GAP
         items.append(("sum", y, fam, "all CAFD ids", n, tot))
         y += SUM_H
-        for s, cars, rn, rt in rows:
-            items.append(("row", y, s, cars, rn, rt))
+        for s, chassis, rn, rt in rows:
+            items.append(("row", y, s, chassis, rn, rt))
             y += ROW_H
     return items, y
 
@@ -87,17 +87,18 @@ def layout():
 def svg(t):
     c = THEMES[t]
     items, bottom = layout()
-    H = bottom + 94
+    H = bottom + 110
     desc = "; ".join(f"{fam}: {n} of {tot} CAFD ids verified, the rest dynamically calculated ("
-                     + ", ".join(f"{s} {rn} of {rt}" for s, _, rn, rt in rows) + ")"
+                     + ", ".join(f"{s} [{chassis}] {rn} of {rt}" for s, chassis, rn, rt in rows) + ")"
                      for fam, n, tot, rows in GROUPS)
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
          f'font-family="{FONT}" role="img" aria-labelledby="t d">',
-         '<title id="t">Coding names by chassis</title>',
+         '<title id="t">Coding names by main series</title>',
          f'<desc id="d">Every CAFD is named in OpenLauncher: share of CAFD ids with verified BMW names, the rest '
-         f'dynamically calculated. {escape(desc)}</desc>',
+         f'dynamically calculated. Main series are not E-Sys connection targets: F82 uses main series F030 and '
+         f'E-Sys target F020. Counts do not guarantee coverage of every ECU or function. {escape(desc)}</desc>',
          f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="10" fill="{c["surface"]}" stroke="{c["border"]}"/>',
-         f'<text x="{PAD}" y="34" font-size="17" font-weight="600" fill="{c["ink"]}">Coding names by chassis</text>',
+         f'<text x="{PAD}" y="34" font-size="17" font-weight="600" fill="{c["ink"]}">Coding names by main series</text>',
          f'<text x="{PAD}" y="56" font-size="13" fill="{c["ink2"]}">Every CAFD is named: BMW\'s own verified names '
          f'where they exist, dynamically calculated names for the rest</text>']
     # legend
@@ -130,7 +131,7 @@ def svg(t):
             fill, dyn, size, weight = c["sum"], c["sumdyn"], 13.5, "700"
         else:
             o.append(f'<text x="{PAD}" y="{cy}" font-size="13" font-weight="600" fill="{c["ink"]}">{label}</text>')
-            o.append(f'<text x="{PAD + 46}" y="{cy}" font-size="13" fill="{c["ink2"]}">{escape(sub)}</text>')
+            o.append(f'<text x="{PAD + 46}" y="{cy}" font-size="11.5" fill="{c["ink2"]}">{escape(sub)}</text>')
             fill, dyn, size, weight = c["bar"], c["dyn"], 12, "400"
         # remainder first (full width, rounded end), verified share on top (square end where the remainder follows)
         o.append(f'<path d="{bar_path(BAR_X + 1, y, BAR_W - 1, h)}" fill="{dyn}"><title>{label} {escape(sub)}: '
@@ -139,13 +140,15 @@ def svg(t):
             o.append(f'<path d="{bar_path(BAR_X + 1, y, w - 1, h, round_end=(n == tot))}" fill="{fill}"><title>'
                      f'{label} {escape(sub)}: {n} of {tot} CAFD ids with verified BMW names</title></path>')
         o.append(f'<text x="{BAR_X + BAR_W + 10}" y="{cy}" font-size="{size}" font-weight="{weight}" fill="{c["ink"]}">'
-                 f'{pct}%<tspan font-weight="400" fill="{c["muted"]}">  {n} of {tot}</tspan></text>')
+                 f'{pct}%<tspan dx="5" font-weight="400" fill="{c["muted"]}">{n} of {tot}</tspan></text>')
     fy = y1 + 38
-    o.append(f'<text x="{PAD}" y="{fy}" font-size="11.5" fill="{c["ink2"]}">Bars count CAFD ids. Across all G020 and '
-             f'F030 CAFD versions, about 92% of functions carry verified BMW names.</text>')
-    o.append(f'<text x="{PAD}" y="{fy + 16}" font-size="11.5" fill="{c["ink2"]}">Family totals count each CAFD id once. '
-             f'G60, G70 and U06 list only 7-8 CAFD ids in psdzdata; G045 and F070 (2-4 ids) are left out.</text>')
-    o.append(f'<text x="{PAD}" y="{fy + 32}" font-size="11.5" fill="{c["muted"]}">Percentages: verified share. '
+    o.append(f'<text x="{PAD}" y="{fy}" font-size="11.5" fill="{c["ink2"]}">Bars count CAFD ids per main series, '
+             f'not individual cars or all functions.</text>')
+    o.append(f'<text x="{PAD}" y="{fy + 16}" font-size="11.5" fill="{c["ink2"]}">Main series are not E-Sys targets. '
+             f'F82: main series F030 here, E-Sys target F020.</text>')
+    o.append(f'<text x="{PAD}" y="{fy + 32}" font-size="11.5" fill="{c["ink2"]}">Family totals count each CAFD id once. '
+             f'G060, G070 and U006 list only 7-8 CAFD ids; G045 and F070 (2-4 ids) are left out.</text>')
+    o.append(f'<text x="{PAD}" y="{fy + 48}" font-size="11.5" fill="{c["muted"]}">Percentages: verified share. '
              f'Data: {DATA}.</text>')
     o.append('</svg>')
     return "\n".join(o) + "\n"

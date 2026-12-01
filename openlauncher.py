@@ -25,7 +25,8 @@ import ui_theme as ui  # noqa: E402
 FIELDS = [  # key, label, kind, help
     ("esys_dir", "E-Sys folder", "dir", "contains E-Sys.bat, jre\\ and lib\\"),
     ("psdzdata_dir", "psdzdata folder", "dir", "empty = the one E-Sys is set up with"),
-    ("series", "Main series", "series", "Pick your car's main series, or type another code"),
+    ("series", "Main series", "series",
+     "For CAFD/FP definitions, not the E-Sys connection target. F82: F030 here, F020 in E-Sys."),
     ("context", "Reference vehicle", "context", "shortens value labels to what matters for this vehicle class"),
     ("esys_ui_scale", "E-Sys UI scale", "uiscale", "try 1 if E-Sys's window gets drawn over itself on a scaled display"),
     ("esys_language", "E-Sys language", "esyslang", "E-Sys's menus and messages, for E-Sys started by OpenLauncher"),
@@ -36,35 +37,35 @@ FIELDS = [  # key, label, kind, help
 ]
 
 
-# Main series (as in the CAFDs' FP info) and the cars they cover, for the Settings dropdown. Any other code can be
+# Main series (as in the CAFDs' FP info) and their chassis codes, for the Settings dropdown. Any other code can be
 # typed in; only the code is saved.
 MAIN_SERIES = [
-    ("G001", "X3, X4 (G01/G02), X3 M, X4 M"),
-    ("G005", "X5, X6 (G05/G06), X5 M, X6 M"),
-    ("G007", "X7 (G07)"),
-    ("G008", "iX3 (G08)"),
-    ("G011", "7 Series (G11/G12)"),
-    ("G015", "8 Series (G14/G15/G16), M8"),
-    ("G020", "3/4 Series, i4, M3/M4 (G20/G21/G22/G23/G26/G28/G8x)"),
-    ("G029", "Z4 (G29)"),
-    ("G030", "5/6 Series (G30/G31/G32), M5"),
-    ("G038", "5 Series long (G38)"),
-    ("G042", "2 Series Coupé, M2 (G42/G87)"),
-    ("G060", "5 Series (G60)"),
-    ("G070", "7 Series (G70)"),
-    ("J029", "Supra (J29)"),
-    ("U006", "2 Series Active Tourer (U06)"),
-    ("F001", "7 Series (F01/F02)"),
-    ("F010", "5/6 Series (F10-F13, F06), M5/M6"),
-    ("F015", "X5/X6 (F15/F16), X5 M/X6 M"),
-    ("F020", "1/2 Series (F20-F23), M2"),
-    ("F025", "X3/X4 (F25/F26)"),
-    ("F030", "3/4 Series (F30-F36), M3/M4"),
-    ("F040", "1 Series (F40), 2 Gran Coupé (F44)"),
-    ("F045", "2 Active/Gran Tourer (F45/F46)"),
-    ("F056", "MINI (F54-F60)"),
-    ("I001", "i3 (I01)"),
-    ("I020", "iX (I20)"),
+    ("G001", "G01/G02/F97/F98"),
+    ("G005", "G05/G06/G18/F95/F96"),
+    ("G007", "G07/G09"),
+    ("G008", "G08"),
+    ("G011", "G11/G12"),
+    ("G015", "G14/G15/G16/F91/F92/F93"),
+    ("G020", "G20/G21/G22/G23/G26/G28/G80/G81/G82/G83"),
+    ("G029", "G29"),
+    ("G030", "G30/G31/G32/F90"),
+    ("G038", "G38"),
+    ("G042", "G42/G87"),
+    ("G060", "G60/G61/G68/G90/G99"),
+    ("G070", "G70/G73"),
+    ("J029", "J29"),
+    ("U006", "U06/U10/U11/U12"),
+    ("F001", "F01/F02/F03/F04/F07/RR04/RR05/RR06"),
+    ("F010", "F06/F10/F11/F12/F13/F18"),
+    ("F015", "F15/F16/F85/F86"),
+    ("F020", "F20/F21/F22/F23/F87"),
+    ("F025", "F25/F26"),
+    ("F030", "F30/F31/F32/F33/F34/F35/F36/F80/F82/F83"),
+    ("F040", "F40/F44"),
+    ("F045", "F39/F45/F46/F48/F49/F52"),
+    ("F056", "F54/F55/F56/F57/F60"),
+    ("I001", "I01/I12/I15"),
+    ("I020", "I20"),
 ]
 
 
@@ -74,7 +75,7 @@ def series_label(code):
 
 
 def series_code(text):
-    """'G020   3/4 Series, ...' -> 'G020' (or whatever code was typed)."""
+    """'G020   G20/G21/...' -> 'G020' (or whatever code was typed)."""
     return (text or "").strip().split(" ")[0].upper()
 
 
@@ -402,9 +403,10 @@ class OpenLauncher(tk.Tk):
                            command=lambda k=key, t=kind: self.browse(k, t)).grid(row=r, column=2, padx=(8, 0))
             hl = ttk.Label(s, text=hlp[:1].upper() + hlp[1:], style="CardMuted.TLabel")
             hl.grid(row=r + 1, column=1, sticky="w", pady=(1, 8))
+            if key in ("series", "ista_db"):
+                hl.configure(wraplength=560, justify="left")
             if key == "ista_db":              # live: decrypted (usable) or encrypted / not a DiagDocDb
                 self.ista_status = hl
-                hl.configure(wraplength=560, justify="left")
                 v.trace_add("write", lambda *_: self._ista_status())
                 self._ista_status()
         s.columnconfigure(1, weight=1)

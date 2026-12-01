@@ -21,9 +21,12 @@ Current psdzdata ships CAFDs with every FDL name trimmed to `.`. E-Sys then show
 Everything above ships with the repo, so a fresh install sees every shared name. Only your private `my_names.tsv` and cheat sheets you add yourself stay local.
 
 ### Coverage
+The chart groups CAFD IDs by **OpenLauncher main series**, not by E-Sys connection target. The percentages count IDs
+with verified BMW names, not individual cars or every function; they do not guarantee coverage of a particular ECU.
+For F82 GHAS, check the car's CAFD ID and version rather than assuming it is covered by the chart.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/coverage-dark.svg">
-  <img src="docs/images/coverage-light.svg" alt="Coding names by chassis: every CAFD is named, with verified BMW names where they exist and dynamically calculated names for the rest. Verified share of CAFD ids: G-chassis 84% (G029 Z4 98%, G042 2 Series Coupé 98%, J029 Supra 98%, G015 8 Series 97%, G020 3/4 Series 96%, G001 X3/X4 95%, G011 7 Series 94%, G030 5/6 Series 94%, G038 5 Series long 93%, G008 iX3 93%, G005 X5/X6 90%, G007 X7 88%, G060 5 Series 57%, G070 7 Series 43%, U006 2 Series Active Tourer 38%); F-chassis 94% (F001 7 Series 100%, F010 5/6 Series 100%, F025 X3/X4 100%, F030 3/4 Series 100%, F015 X5/X6 99%, F020 1/2 Series 99%, F045 2 Active/Gran Tourer 93%, F056 MINI 89%, F040 1 Series 89%)" width="760">
+  <img src="docs/images/coverage-light.svg" alt="CAFD ID coverage by OpenLauncher main series. G-chassis 84%: G029 98%, G042 98%, J029 98%, G015 97%, G020 96%, G001 95%, G011 94%, G030 94%, G038 93%, G008 93%, G005 90%, G007 88%, G060 57%, G070 43%, U006 38%. F-chassis 94%: F001 100%, F010 100%, F025 100%, F030 (F30-F36, F80/F82/F83) 100%, F015 99%, F020 (F20-F23, F87) 99%, F045 93%, F056 89%, F040 89%. F82 uses E-Sys connection target F020, not F030." width="760">
 </picture>
 
 Not in the chart: BMW i (I001), Rolls-Royce (RR01/RR11/RR21), Motorrad (K-series) and the other ranges in psdzdata, where 151 of 193 CAFD ids (78%) have verified BMW names.
@@ -59,7 +62,7 @@ It also includes a **BimmerCode Backup Editor**: edit parameters inside BimmerCo
 
 ## Quick start
 1. Open **OpenLauncher** (the shortcut, or `OpenLauncher.bat`).
-2. Check the **E-Sys folder** (found automatically if it's in the usual place) and the **main series** (`G020` covers G20/G21/G22/G23/G26/G28/G8x). Leave psdzdata empty to use the one E-Sys is set up with. Press **Save settings**.
+2. Check the **E-Sys folder** (found automatically if it's in the usual place) and your car's **main series**. This setting selects CAFD/FP data and is not the E-Sys connection target. For example, an F82 uses main series `F030` in OpenLauncher and connection target `F020` (also shown as `F20`) in E-Sys. Leave psdzdata empty to use the one E-Sys is set up with. Press **Save settings**.
 3. Press **Start E-Sys with Open CAFD Map**, connect or open your coding data as usual, and open a CAFD: the tree shows names and labels. No build needed.
    - The first start reads your psdzdata's FA→FP mapping once (about 20 seconds) so option codes like `SA5AC` show up.
    - A CAFD opened for the first time shows BMW's untrimmed names straight away. Within a few seconds its full definition is built in the background (every shared name, value labels from the coding rules, your `my_names.tsv`) and the tree updates by itself. Later opens are instant.
