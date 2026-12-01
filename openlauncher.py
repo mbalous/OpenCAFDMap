@@ -17,6 +17,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "ocm"))
 import config  # noqa: E402
 import esys  # noqa: E402
+from esys_targets import CHASSIS_TARGET, target_label  # noqa: E402
 import pipeline  # noqa: E402
 import updater  # noqa: E402
 import appicon  # noqa: E402
@@ -25,8 +26,8 @@ import ui_theme as ui  # noqa: E402
 FIELDS = [  # key, label, kind, help
     ("esys_dir", "E-Sys folder", "dir", "contains E-Sys.bat, jre\\ and lib\\"),
     ("psdzdata_dir", "psdzdata folder", "dir", "empty = the one E-Sys is set up with"),
-    ("series", "Main series", "series",
-     "For CAFD/FP definitions, not the E-Sys connection target. F82: F030 here, F020 in E-Sys."),
+    ("series", "Definition series", "series",
+     "For CAFD/FP definitions only. Find the E-Sys connection target by chassis below."),
     ("context", "Reference vehicle", "context", "shortens value labels to what matters for this vehicle class"),
     ("esys_ui_scale", "E-Sys UI scale", "uiscale", "try 1 if E-Sys's window gets drawn over itself on a scaled display"),
     ("esys_language", "E-Sys language", "esyslang", "E-Sys's menus and messages, for E-Sys started by OpenLauncher"),
@@ -37,45 +38,16 @@ FIELDS = [  # key, label, kind, help
 ]
 
 
-# Main series (as in the CAFDs' FP info) and their chassis codes, for the Settings dropdown. Any other code can be
-# typed in; only the code is saved.
-MAIN_SERIES = [
-    ("G001", "G01/G02/F97/F98"),
-    ("G005", "G05/G06/G18/F95/F96"),
-    ("G007", "G07/G09"),
-    ("G008", "G08"),
-    ("G011", "G11/G12"),
-    ("G015", "G14/G15/G16/F91/F92/F93"),
-    ("G020", "G20/G21/G22/G23/G26/G28/G80/G81/G82/G83"),
-    ("G029", "G29"),
-    ("G030", "G30/G31/G32/F90"),
-    ("G038", "G38"),
-    ("G042", "G42/G87"),
-    ("G060", "G60/G61/G68/G90/G99"),
-    ("G070", "G70/G73"),
-    ("J029", "J29"),
-    ("U006", "U06/U10/U11/U12"),
-    ("F001", "F01/F02/F03/F04/F07/RR04/RR05/RR06"),
-    ("F010", "F06/F10/F11/F12/F13/F18"),
-    ("F015", "F15/F16/F85/F86"),
-    ("F020", "F20/F21/F22/F23/F87"),
-    ("F025", "F25/F26"),
-    ("F030", "F30/F31/F32/F33/F34/F35/F36/F80/F82/F83"),
-    ("F040", "F40/F44"),
-    ("F045", "F39/F45/F46/F48/F49/F52"),
-    ("F056", "F54/F55/F56/F57/F60"),
-    ("I001", "I01/I12/I15"),
-    ("I020", "I20"),
-]
-
-
-def series_label(code):
-    name = dict(MAIN_SERIES).get(code)
-    return f"{code}   {name}" if name else code
+# Main series codes used in CAFD/FP metadata. The Settings field also accepts other codes.
+MAIN_SERIES = (
+    "G001", "G005", "G007", "G008", "G011", "G015", "G020", "G029", "G030", "G038", "G042", "G060",
+    "G070", "J029", "U006", "F001", "F010", "F015", "F020", "F025", "F030", "F040", "F045", "F056",
+    "I001", "I020",
+)
 
 
 def series_code(text):
-    """'G020   G20/G21/...' -> 'G020' (or whatever code was typed)."""
+    """Normalize a typed definition series; also accept older labels with a code prefix."""
     return (text or "").strip().split(" ")[0].upper()
 
 
@@ -386,8 +358,7 @@ class OpenLauncher(tk.Tk):
             if kind == "context":
                 w = ttk.Combobox(s, textvariable=v, values=contexts, state="readonly")
             elif kind == "series":            # editable: the list, or any other code typed in
-                v.set(series_label(v.get()))
-                w = ttk.Combobox(s, textvariable=v, values=[series_label(c) for c, _ in MAIN_SERIES], height=16)
+                w = ttk.Combobox(s, textvariable=v, values=MAIN_SERIES, height=16)
             elif kind == "uiscale":           # the choices, or a number typed in
                 v.set(esys.ui_scale_label(v.get()))
                 w = ttk.Combobox(s, textvariable=v, values=[lbl for _, lbl in esys.UI_SCALES])
@@ -410,6 +381,16 @@ class OpenLauncher(tk.Tk):
                 v.trace_add("write", lambda *_: self._ista_status())
                 self._ista_status()
         s.columnconfigure(1, weight=1)
+
+        target = ui.card(page, padding=(22, 16))
+        target.outer.pack(fill="x", pady=(14, 0))
+        ttk.Label(target, text="E-Sys connection target", style="CardH.TLabel").pack(anchor="w", pady=(0, 8))
+        chassis = ttk.Combobox(target, values=sorted(CHASSIS_TARGET), state="readonly", width=12)
+        chassis.pack(side="left")
+        target_help = ttk.Label(target, text="Choose your chassis code", style="CardMuted.TLabel")
+        target_help.pack(side="left", padx=(12, 0))
+        chassis.bind("<<ComboboxSelected>>",
+                     lambda _: target_help.configure(text=f"Select {target_label(CHASSIS_TARGET[chassis.get()])} in E-Sys"))
 
         o = ui.card(page, padding=(22, 16))
         o.outer.pack(fill="x", pady=(14, 0))
@@ -478,7 +459,7 @@ class OpenLauncher(tk.Tk):
         config.save(self.cfg)
         self.cfg = config.load()
         self.vars["workspace"].set(self.cfg["workspace"])
-        self.vars["series"].set(series_label(self.cfg["series"]))
+        self.vars["series"].set(self.cfg["series"])
         self.vars["esys_ui_scale"].set(esys.ui_scale_label(self.cfg["esys_ui_scale"]))
         self.vars["esys_language"].set(esys.esys_language_label(self.cfg["esys_language"]))
         self.refresh_status()
