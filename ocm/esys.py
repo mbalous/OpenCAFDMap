@@ -494,6 +494,7 @@ def launch_command(cfg, spec=None):
         f"-Docm.tryUntested={'1' if cfg.get('try_untested_esys') else '0'}",
         # experimental Java 15+ E-Sys (check_java let it through): the opt-in also allows the Apply buttons
         f"-Docm.experimental={'1' if java_major(d) > NASHORN_LAST else '0'}",
+        "-Docm.ui=" + ("zh-CN" if cfg.get("ui_language") == "zh-CN" else "en"),   # OpenLauncher's panels in E-Sys
         f"-Docm.esysLanguage={esys_language_value(cfg.get('esys_language'))}",  # E-Sys's language, "" = its own  # Cheat Sheet Apply on untested versions
     ] + nashorn_options(d)
     if option(cfg, "launch_labels") and option(cfg, "launch_on_demand"):   # CAFDs without a definition get one on demand

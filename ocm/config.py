@@ -14,6 +14,7 @@ CONTRIB = os.path.join(ROOT, "definitions")   # contributed XMLs: CafdDefinition
 ESYS_SCRIPTS = os.path.join(ROOT, "esys")
 
 DEFAULTS = {
+    "ui_language": "en",
     "esys_dir": "",              # E-Sys install folder (contains E-Sys.bat, jre\, lib\)
     "psdzdata_dir": "",          # optional override; default = Path.PsdzHome from E-Sys's Esys.properties
     "series": "G020",            # main series to build, not the E-Sys connection target
