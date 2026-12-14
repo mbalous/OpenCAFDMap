@@ -898,8 +898,8 @@ def apply_transferred(con, tidx):
                     continue
                 named = {x for x in hexes if k + (x,) in g["V"]}
                 # every value code named; or a one-function group (E-Sys Plus can't shift a name inside it) of more
-                # than one byte where this version shows at least one value the reference names (realign_cid, 2026-12-14)
-                if named != hexes and not (fpk in one_fn and named and en > st):
+                # than one byte, whose layout realign_cid named by value evidence or by the field's shape (2026-12-14)
+                if named != hexes and not (fpk in one_fn and en > st):
                     continue
                 m = (g["F"][k], {x: g["V"][k + (x,)] for x in named})
             elif (addr,) + k in idx:

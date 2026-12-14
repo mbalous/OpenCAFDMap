@@ -76,6 +76,45 @@ class Realign(unittest.TestCase):
         self.assertEqual(e["V"], {K + ("AA",): "Wert_1"})               # only what the reference names
         self.assertEqual(e["G"], "Lmm2")
 
+    def test_a_data_table_of_the_references_shape_is_named_without_a_shared_value(self):
+        # 000043AF 016_020_000 Lmm1: the reference names 252-byte presets this version doesn't have, but its group has
+        # just this one 252-byte function: same field, other presets
+        blob = lambda b: (b * 252)  # noqa: E731
+        self._read("000043AF", "016_020_000", [("3003", "Lmm1", 0, "Lmm1_Data", "Wert_1", blob("AB")),
+                                               ("3003", "Lmm1", 0, "Lmm1_Data", "Wert_2", blob("CD"))])
+        quiet(U.pack_esysplus, os.path.join(self.tmp, "esysplus"))
+        h = U.layout_hash([K])
+        layouts = {"3003": {h: [(K, frozenset({blob("01")}), set())]}}
+        n = quiet(U.realign_cid, "000043AF", layouts, {("3003", h): [frozenset({blob("01")}), frozenset({blob("02")})]})
+        g, _ = U.load("000043AF", U.TRANSFERRED_DIR)
+        self.assertEqual(n["one-function layouts named by value evidence"], 1)
+        self.assertEqual(g[("3003", h)]["F"][K], "Lmm1_Data")
+
+    def test_two_references_with_the_same_name_but_other_presets_agree(self):
+        # 000017BC 3042: both references say CAH_SMO_DYN_PARAM_DATA, each names its own presets
+        blob = lambda b: (b * 252)  # noqa: E731
+        self._read("000043AF", "016_020_000", [("3003", "Lmm1", 0, "Lmm1_Data", "Wert_1", blob("AB")),
+                                               ("3003", "Lmm1", 0, "Lmm1_Data", "Wert_9", blob("01"))], "120_068_000")
+        self._read("000043AF", "016_020_000", [("3003", "Lmm1", 0, "Lmm1_Data", "Wert_2", blob("CD")),
+                                               ("3003", "Lmm1", 0, "Lmm1_Data", "Wert_8", blob("01"))], "130_001_000")
+        quiet(U.pack_esysplus, os.path.join(self.tmp, "esysplus"))
+        h = U.layout_hash([K])
+        layouts = {"3003": {h: [(K, frozenset({blob("01")}), set())]}}
+        n = quiet(U.realign_cid, "000043AF", layouts, {("3003", h): [frozenset({blob("01")})]})
+        g, _ = U.load("000043AF", U.TRANSFERRED_DIR)
+        self.assertEqual(n["one-function layouts named by value evidence"], 1)
+        self.assertEqual(g[("3003", h)]["F"][K], "Lmm1_Data")
+        self.assertNotIn(K + (blob("01"),), g[("3003", h)]["V"])     # Wert_9 vs Wert_8: contradicting, left out
+
+    def test_a_data_table_of_another_length_is_not_named_by_shape(self):
+        blob = lambda b, n: (b * n)  # noqa: E731
+        self._read("000043AF", "016_020_000", [("3003", "Lmm1", 0, "Lmm1_Data", "Wert_1", blob("AB", 200))])
+        quiet(U.pack_esysplus, os.path.join(self.tmp, "esysplus"))
+        h = U.layout_hash([K])
+        layouts = {"3003": {h: [(K, frozenset({blob("01", 252)}), set())]}}
+        n = quiet(U.realign_cid, "000043AF", layouts, {("3003", h): [frozenset({blob("01", 252)})]})
+        self.assertEqual(n["one-function layouts named by value evidence"], 0)
+
     def test_a_version_without_a_named_value_keeps_the_layout_unnamed(self):
         k = (0, 0, "11111111b")
         self._read("000026F7", "051_012_005", [("3004", "OBD_MULTIPLEXER", 0, "MAX_MUX", "default", "2B"),
@@ -140,9 +179,18 @@ class Apply(unittest.TestCase):
         labels = [r[0] for r in con.execute("SELECT label FROM val ORDER BY idx")]
         self.assertEqual(labels, ["wert_01 Wert_1 [x]", "wert_02 [x]"])
 
-    def test_no_named_value_in_this_version_keeps_the_placeholder(self):
+    def test_a_one_function_data_table_takes_its_layouts_name_without_value_names(self):
+        # realign named the layout (by value evidence or the field's shape): other presets in this version are fine
         con = self._db({"3004": [(K, ["CC", "DD"])]})
         quiet(B.apply_transferred, con, {"000043AF": self._pack("3004", [K], {K: "Lmm2_Data"}, {K + ("AA",): "Wert_1"})})
+        self.assertEqual(con.execute("SELECT name, name_source FROM func WHERE pk=1").fetchone(),
+                         ("Lmm2_Data" + U.UNVERIFIED, "transferred"))
+        self.assertEqual([r[0] for r in con.execute("SELECT label FROM val ORDER BY idx")], ["wert_01 [x]", "wert_02 [x]"])
+
+    def test_a_one_byte_one_function_group_still_needs_every_value_named(self):
+        k = (0, 0, "11111111b")
+        con = self._db({"3004": [(k, ["00", "01"])]})
+        quiet(B.apply_transferred, con, {"000043AF": self._pack("3004", [k], {k: "MAX_MUX"}, {k + ("2B",): "default"})})
         self.assertEqual(con.execute("SELECT name_source FROM func WHERE pk=1").fetchone()[0], "derived")
 
     def test_groups_with_more_functions_still_need_every_value_named(self):

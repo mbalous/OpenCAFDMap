@@ -584,9 +584,12 @@ def realign_cid(cid, layouts, one_fn=None):
     # one function. Such a layout gets the reference's name when every version of it in the DBs has at least one value
     # code the reference names (E-Sys Plus names values by value, so every version's read shows a named value).
     # Measured against BMW's own names: 779 layouts, 0 wrong; without the every-version check (no value named) 96%.
+    # Or, without a shared value, when the reference's field has this field's shape: one function, and every value it
+    # names is exactly as long as this field (BMW changes the presets of a data table between versions, not the
+    # table). Measured: 59 layouts, 0 wrong (000043AF Lmm1 016_020_000: 82 presets, none named, 252 bytes both).
     # Only fields longer than one byte (data tables): a one-byte value such as 00 or 01 matches any setting, and a
     # reused address then borrowed another group's names (00003860 3002-3004 got TL_ID / CAF_ID / SIGNATURE).
-    # build_defdb.apply_transferred and the agent then also need a named value in the version at hand.
+    # build_defdb.apply_transferred and the agent take a packaged layout's name in such a group.
     cand = defaultdict(set)
     for (a, ref), x in sorted(byidx.items()):
         if not one_fn or set(x["N"]) != {0} or a not in layouts or placeholder(x["N"][0]):
@@ -594,24 +597,33 @@ def realign_cid(cid, layouts, one_fn=None):
         if x["N"][0].upper() in SYSTEM_NAMES or (x["H"] or "").upper() in SYSTEM_NAMES:
             continue
         vnames = {c: nm for c, nm in x["P"].get(0, {}).items() if nm}
+        lengths = {len(c) // 2 for c in vnames}
         for h, fs in layouts[a].items():
             vcs = one_fn.get((a, h))
-            if len(fs) != 1 or fs[0][0][1] <= fs[0][0][0] or not vcs or not all(set(cs) & set(vnames) for cs in vcs):
+            if len(fs) != 1 or fs[0][0][1] <= fs[0][0][0] or not vcs:
+                continue
+            same_shape = lengths == {fs[0][0][1] - fs[0][0][0] + 1}
+            if not same_shape and not all(set(cs) & set(vnames) for cs in vcs):
                 continue
             codes = set().union(*vcs)
             cand[(a, h)].add((x["N"][0], tuple(sorted((c, vnames[c]) for c in codes if c in vnames)), x["H"] or ""))
     for (a, h), got in sorted(cand.items()):
-        if len({g[0].upper() for g in got}) != 1 or len({g[1] for g in got}) != 1:
+        if len({g[0].upper() for g in got}) != 1:
             n["one-function layouts two references name differently"] += 1
             continue
         k = layouts[a][h][0][0]
         e = out[(a, h)]
         if k in e["F"]:
             continue
-        fname, vs, gname = sorted(got)[0]
+        fname, _vs, gname = sorted(got)[0]
         e["F"][k] = fname
-        for c, vn in vs:
-            e["V"][k + (c,)] = vn
+        vals = defaultdict(set)                          # references may name different presets: keep the ones
+        for g in got:                                    # they don't contradict each other on
+            for c, vn in g[1]:
+                vals[c].add(vn)
+        for c, vns in sorted(vals.items()):
+            if len(vns) == 1:
+                e["V"][k + (c,)] = next(iter(vns))
         e["G"] = e["G"] or gname or None
         n["one-function layouts named by value evidence"] += 1
     out = {k: e for k, e in out.items() if e["G"] or e["F"]}
