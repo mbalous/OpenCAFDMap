@@ -875,6 +875,9 @@ def apply_transferred(con, tidx):
         idx = U.transfer_index(groups)
         hashes = dict(con.execute("SELECT f.pk, h.hash FROM func f JOIN cafd c ON c.pk=f.cafd_pk "
                                   "JOIN dg_hash h ON h.dg_pk=f.dg_pk WHERE c.cafd_id=?", (cid,)))
+        one_fn = {r[0] for r in con.execute(
+            "SELECT min(f.pk) FROM func f JOIN cafd c ON c.pk=f.cafd_pk WHERE c.cafd_id=? GROUP BY f.dg_pk "
+            "HAVING count(*) = 1", (cid,))}
         vals = defaultdict(list)
         for fpk, vpk, vi, hx, label, lsrc, raw in con.execute(
                 "SELECT v.func_pk, v.pk, v.idx, upper(v.hex), v.label, v.label_source, coalesce(r.raw, '') FROM val v "
@@ -891,9 +894,14 @@ def apply_transferred(con, tidx):
             hexes = {x[2] for x in v}
             g = groups.get((addr, hashes.get(fpk)))
             if g is not None:                            # a packaged layout: realign's decision for it, or nothing
-                if k not in g["F"] or not all(k + (x,) in g["V"] for x in hexes):
+                if k not in g["F"]:
                     continue
-                m = (g["F"][k], {x: g["V"][k + (x,)] for x in hexes})
+                named = {x for x in hexes if k + (x,) in g["V"]}
+                # every value code named; or a one-function group (E-Sys Plus can't shift a name inside it) of more
+                # than one byte where this version shows at least one value the reference names (realign_cid, 2026-12-14)
+                if named != hexes and not (fpk in one_fn and named and en > st):
+                    continue
+                m = (g["F"][k], {x: g["V"][k + (x,)] for x in named})
             elif (addr,) + k in idx:
                 m = U.transfer_match(idx, addr, st, en, mk, hexes)   # flags need a rule print: never here
             else:
