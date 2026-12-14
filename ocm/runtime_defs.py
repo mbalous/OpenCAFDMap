@@ -39,9 +39,9 @@ def runtime_dir(P):
 
 def ensure_fafp(P, out=print):
     """The FA->FP mapping turns FP criteria into option codes (SA5AC, ...). A full build decrypts it with the
-    CAFDs; without one, decrypt only the mapping (a few seconds)."""
+    CAFDs; without one, decrypt only the mapping (a few seconds). -> True when this call made it."""
     if os.path.exists(P.fafp) or not P.cfg.get("esys_dir"):
-        return
+        return False
     import esys
     os.makedirs(P.logs, exist_ok=True)
     tmp = os.path.join(P.workspace, "cafd_cache", "_fafp_only")
@@ -49,6 +49,7 @@ def ensure_fafp(P, out=print):
     esys.run_script(os.path.join(config.ESYS_SCRIPTS, "decrypt.js"), [tmp, P.cfg["series"], P.fafp, 0, "-"],
                     cfg=P.cfg, log=os.path.join(P.logs, "decrypt.log"), on_line=out)
     shutil.rmtree(tmp, ignore_errors=True)  # only held decrypt.js's (empty) manifest
+    return os.path.exists(P.fafp)
 
 
 def new_db():
@@ -108,8 +109,19 @@ def main():
     a = B.parse_args(["--cache", rdir, "--cheat-names", "", "--series", cfg["series"], "--fafp", P.fafp])
     t0 = time.time()
     if o.prepare:
-        ensure_fafp(P)
-        if not os.path.exists(os.path.join(P.generated, f"FP_{a.series}.xml")):
+        fp = os.path.join(P.generated, f"FP_{a.series}.xml")
+        if ensure_fafp(P):
+            # the mapping didn't exist until now: what was made without it has no option codes in its labels
+            # (e.g. decrypt.js couldn't save it in an install path with a space). Remake the FP labels and the
+            # definitions E-Sys made on demand, before E-Sys starts.
+            if os.path.exists(fp):
+                os.remove(fp)
+            files = B.cache_files(rdir)
+            build(P, a, files, write_fp=True)
+            import pipeline
+            pipeline.record_series(P, a.series, "on_demand")
+            print(f"option codes added to FP_{a.series}.xml and {len(files)} on-demand definition(s)")
+        elif not os.path.exists(fp):
             build(P, a, [], write_fp=True)
         return
     files = B.cache_files(rdir)

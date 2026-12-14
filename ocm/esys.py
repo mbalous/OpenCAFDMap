@@ -365,7 +365,7 @@ def prepare(cfg=None, out=print):
                         env=dict(os.environ, PYTHONIOENCODING="utf-8"), creationflags=NO_WINDOW,
                         stdin=subprocess.DEVNULL)
     for line in (pr.stdout or "").splitlines():
-        if line.startswith(("Reading", "PROGRESS", "NOTE", "wrote")):
+        if line.startswith(("Reading", "PROGRESS", "NOTE", "wrote", "option codes")):
             out(line)
     if pr.returncode:
         out(f"Preparing labels failed (exit {pr.returncode}); E-Sys starts anyway. {(pr.stderr or '').strip()[-300:]}")
