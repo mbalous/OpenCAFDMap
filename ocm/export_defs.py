@@ -154,6 +154,20 @@ def write_fp_definition(con, series, out_dir):
         f.write("\n".join(lines) + "\n")
 
 
+DEF_FILE = re.compile(r"^CAFD_([0-9A-Fa-f]{8})_(\d{3}_\d{3}_\d{3})\.xml$")
+
+
+def existing_versions(out_dir):
+    """Versions already exported to out_dir. They are exported again, so a definition the default selection no longer
+    picks (e.g. from an --all export of an earlier build) can't keep old names: E-Sys uses any definition it finds
+    (found 2026-12-14: 20 FLM2 00006DF0 versions still carried 2026-11-09 names)."""
+    try:
+        names = os.listdir(out_dir)
+    except OSError:
+        return set()
+    return {(m.group(1).upper(), m.group(2)) for m in map(DEF_FILE.match, names) if m}
+
+
 def main():
     P = config.paths()
     ap = argparse.ArgumentParser()
@@ -177,6 +191,8 @@ def main():
     for r in rows:
         by.setdefault(r[1], []).append(r)
     want = set(svt_versions(a.svt))
+    # definitions already in the folder: never left with the names of an older export
+    want |= existing_versions(a.out)
     # versions you open in E-Sys: SVTs and NCDs in E-Sys's data folders (e.g. a FakeCar's SVT)
     want |= esys_data_versions(P.cfg)
     # versions your car actually runs: every CAFD listed in your BimmerCode backups

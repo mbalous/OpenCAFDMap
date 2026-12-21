@@ -70,10 +70,19 @@ cafd_id   address  start  end  mask       value_hex  name                       
 
 Move rows you're confident about from `my_names.tsv` into the right `names\<ECU>.tsv` (create the file if the ECU has none yet) and open a pull request.
 
+## Where to send your pull request
+| What you changed | Base branch |
+|---|---|
+| Names, definitions, cheat sheets, `data\` | `main` |
+| The Python launcher (v3) or the E-Sys scripts in `esys\` | `v3-testing` |
+| The Rust launcher (v4, `crates\`) | `rust-test` |
+
+GitHub picks `main` by default, so change the **base** branch for code. Names go to `main` because every v2 and v3 launcher downloads them from there.
+
 ## Before you open a pull request
 1. Press **Check contributions** in OpenLauncher (or run `python ocm\check_names.py --db`). There must be no errors, and your rows should match your DB.
    For versioned rows, each local CAFD version in the specified range is checked. **Not found** means that version is in the DB but lacks the field or value; **not checked** means the DB has no version in that range. Use a DB built from the exact CAFD you checked. GitHub runs format checks without PSdZData.
-2. **Names and definition files only.** Never commit:
+2. **Check what you're committing.** Keep names and code in separate pull requests, and never commit:
    - psdzdata or decrypted psdzdata files (BMW's own CAFD/FAFP XMLs)
    - your workspace DB
    - NCDs, BimmerCode backups, FA/FP/SVT files
@@ -87,13 +96,16 @@ Don't edit `definitions.json`. After your pull request is merged, GitHub bumps t
 `names\legacy_*.tsv` holds older, unverified names. They rank below everything else, so a verified name in a normal file replaces them automatically.
 
 ## Code
-Bug fixes and improvements to the tools are welcome too. Keep the launcher-only rule: nothing may be installed into, patched into or written to the E-Sys folder.
+Bug fixes and improvements to the tools are welcome too. Send them to `v3-testing` (Python launcher, E-Sys scripts) or `rust-test` (Rust launcher), not `main`. Keep the launcher-only rule: nothing may be installed into, patched into or written to the E-Sys folder.
+
+For local CAFD analysis, `esys\decrypt.js` accepts a comma-separated list of CAFD IDs or exact files. Use a separate workspace cache per main series. Rerunning retries failed decryptions and recreates missing outputs. Older installations exposing the `Psdz` API use `Path.Home` by default; the optional final `legacyRoot` argument overrides it with the folder containing `psdzdata`. The script requires a Nashorn-capable Java runtime (the bundled Java 7 in some older installations cannot run it). Keep all outputs local.
 
 ## Branches and releases (maintainers)
 | Branch | What | Releases (tags) |
 |---|---|---|
-| `main` | OpenLauncher v3, and the **names for every version**: every install (v2 and v3) downloads `names\`, `definitions\`, `data\` from `main`. Name pull requests go here. | `v3.x.y`, GitHub's *latest* release |
-| `v3-testing` | the next v3 version and its tests; merge `main` into it regularly | `v3.x.y-rc.N`, pre-releases "(v3 preview)" |
+| `main` | OpenLauncher v3, and the **names for every version**: every install (v2 and v3) downloads `names\`, `definitions\`, `data\` from `main`. Name pull requests go here, code pull requests don't. | `v3.x.y`, GitHub's *latest* release |
+| `v3-testing` | the next v3 version and its tests; merge `main` into it regularly. Python launcher and E-Sys script pull requests go here. | `v3.x.y-rc.N`, pre-releases "(v3 preview)" |
+| `rust-test` | OpenLauncher v4, the Rust version, in testing. Rust pull requests go here. | none yet |
 | `v2` | OpenLauncher v2 maintenance (fixes only) | `v2.x.y`, "(v2)", never *latest* |
 
 Keep the name `main`: installed launchers fetch name updates from it by name.
