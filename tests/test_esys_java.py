@@ -1,7 +1,6 @@
 """Regression tests for starting E-Sys on different Java versions (ocm/esys.py): Java 8-14 use the JRE's own Nashorn;
-Java 15+ (E-Sys 26.x: Java 17) is experimental - only with the setting on, with the standalone Nashorn from lib\\nashorn
-(git clone) or downloaded into the workspace (release installs) -
-and E-Sys.bat's --add-opens is kept as one option.
+Java 15+ (E-Sys 26.x: Java 17) uses the standalone Nashorn from lib\\nashorn (git clone) or downloaded into the
+workspace (release installs), without any setting, and E-Sys.bat's --add-opens is kept as one option.
 
     python -m unittest discover -s tests -v
 
@@ -20,33 +19,36 @@ import esys  # noqa: E402
 JARS = [r"x\nashorn-core-15.7.jar", r"x\asm-7.3.1.jar"]
 
 
-class Gate(unittest.TestCase):
-    def check(self, java, on, jars=JARS):
+class JavaVersions(unittest.TestCase):
+    def check(self, java, jars=JARS, cfg=None):
         with mock.patch.object(esys, "java_major", return_value=java), \
              mock.patch.object(esys, "nashorn_jars", return_value=jars), \
              mock.patch.object(esys, "esys_version", return_value="26.04.02"):
-            return esys.check_java("E", {"experimental_java17": on})
+            return esys.check_java("E", cfg or {})
 
     def test_java_8_to_14_always_start(self):
         for j in (8, 11, 14):
-            self.assertEqual(self.check(j, False), j)
+            self.assertEqual(self.check(j), j)
 
-    def test_java_17_needs_the_setting(self):
-        with self.assertRaises(SystemExit) as e:
-            self.check(17, False)
-        self.assertIn(esys.EXPERIMENTAL_LABEL, str(e.exception))
-        self.assertEqual(self.check(17, True), 17)
+    def test_java_17_needs_no_setting(self):
+        self.assertEqual(self.check(17), 17)
+        # a config.json from when E-Sys 26.x was behind a setting: the old key changes nothing
+        self.assertEqual(self.check(17, cfg={"experimental_java17": False}), 17)
+
+    def test_apply_is_on_for_25_and_26(self):
+        """The Apply buttons (Cheat Sheet, FA Helper) work without "Try anyway" on the tested versions."""
+        for ver, tested in (("25.10.03", True), ("26.04.02", True), ("26.10.01", True), ("24.09.01", False),
+                            ("27.03.00", False), ("3.35.3", False)):
+            self.assertEqual(ver.startswith(esys.TESTED_ESYS), tested, ver)
 
     def test_java_17_gets_the_jars(self):
         """A release install has no lib\\nashorn: the first start of a Java 17 E-Sys downloads it."""
         with mock.patch.object(esys, "ensure_nashorn") as ensure:
-            self.assertEqual(self.check(17, True, jars=[]), 17)
+            self.assertEqual(self.check(17, jars=[]), 17)
         ensure.assert_called_once()
         with mock.patch.object(esys, "ensure_nashorn") as ensure:
-            self.check(11, True, jars=[])
-            with self.assertRaises(SystemExit):
-                self.check(17, False, jars=[])
-        ensure.assert_not_called()      # only for an E-Sys on Java 15+, and only with the setting on
+            self.check(11, jars=[])
+        ensure.assert_not_called()      # only for an E-Sys on Java 15+
 
     def test_runner(self):
         with mock.patch.object(esys, "java_major", return_value=11):
@@ -156,6 +158,13 @@ class Bat(unittest.TestCase):
         self.assertEqual(spec["main"], "com.bmw.esys.gui.control.Framework")
         self.assertEqual(spec["vm_options"], ["--add-opens", "java.base/java.lang=ALL-UNNAMED", "-Xmx1024m"])
         self.assertEqual(esys.module_options(spec), ["--add-opens", "java.base/java.lang=ALL-UNNAMED"])
+
+    def test_built_in_recipe(self):
+        """Without a usable E-Sys.bat, a Java 17 E-Sys still gets --add-opens; older Java doesn't (Java 8 won't start)."""
+        for java, want in ((8, []), (11, []), (17, ["--add-opens=java.base/java.lang=ALL-UNNAMED"])):
+            with mock.patch.object(esys, "java_major", return_value=java), \
+                 mock.patch.object(esys.config, "esys_properties", return_value={}):
+                self.assertEqual(esys.module_options(esys.builtin_spec(self.tmp)), want, java)
 
 
 if __name__ == "__main__":

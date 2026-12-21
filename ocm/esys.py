@@ -34,7 +34,7 @@ NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 # keep what was decrypted instead of failing the whole step.
 DECRYPT_SOME_FAILED = 3
 NASHORN_LAST = 14          # Java's JavaScript runner (Nashorn) was removed in Java 15
-TESTED_ESYS = ("25.",)     # E-Sys versions the in-E-Sys tools were tested on (others: Cheat Sheet Apply needs "Try anyway")
+TESTED_ESYS = ("25.", "26.")   # E-Sys versions the in-E-Sys tools were tested on (others: Cheat Sheet Apply needs "Try anyway")
 
 
 def check_esys(cfg):
@@ -194,23 +194,11 @@ def script_runner(esys_dir, cfg=None):
     return STANDALONE_SHELL, nashorn_jars(cfg)
 
 
-EXPERIMENTAL_LABEL = "Experimental: E-Sys 26.x (Java 17)"
-
-
-def experimental(cfg=None):
-    """Settings > Options > Experimental: E-Sys 26.x (Java 17)."""
-    return bool((cfg if cfg is not None else config.load()).get("experimental_java17"))
-
-
 def check_java(esys_dir, cfg=None, out=print):
-    """The E-Sys's Java major version, or SystemExit with the reason it can't be started. Java 15+ (no Nashorn of
-    its own) is experimental: only with the setting on, and with the standalone Nashorn (downloaded if needed)."""
+    """The E-Sys's Java major version. Java 15+ (E-Sys 26.x) has no Nashorn of its own and gets the standalone one,
+    downloaded if this install has none; SystemExit with the reason if that fails."""
     j = java_major(esys_dir)
     if j > NASHORN_LAST:
-        ver = esys_version(esys_dir) or "unknown version"
-        if not experimental(cfg):
-            raise SystemExit(f"This E-Sys ({ver}) uses Java {j}. OpenLauncher's support for it is experimental: turn "
-                             f"on Settings > Options > \"{EXPERIMENTAL_LABEL}\" to try it.")
         ensure_nashorn(cfg, out)
     return j
 
@@ -319,6 +307,8 @@ def builtin_spec(esys_dir):
             "-Dcom.sun.security.enableAIAcaIssuers=true",
             f"-DmaxHttpThroughput={props.get('HttpUpdate.MaxHttpThroughput', '10000000')}",
             "-Dsun.java2d.uiScale.enabled=true", f"-Dsun.java2d.uiScale={props.get('UI.Scale', 'auto')}"]
+    if java_major(esys_dir) > NASHORN_LAST:        # E-Sys 26.x's own E-Sys.bat has it: its reflection needs it on Java 17
+        opts.append("--add-opens=java.base/java.lang=ALL-UNNAMED")
     return {"source": "built-in (E-Sys 25.10 layout)", "classpath": builtin_classpath(esys_dir),
             "cwd": os.path.join(esys_dir, "lib", "environment"), "vm_options": opts, "main": MAIN_CLASS, "dropped": []}
 
@@ -495,8 +485,6 @@ def launch_command(cfg, spec=None):
         f"-Docm.esysVersion={esys_version(d)}",
         f"-Docm.testedEsys={','.join(TESTED_ESYS)}",
         f"-Docm.tryUntested={'1' if cfg.get('try_untested_esys') else '0'}",
-        # experimental Java 15+ E-Sys (check_java let it through): the opt-in also allows the Apply buttons
-        f"-Docm.experimental={'1' if java_major(d) > NASHORN_LAST else '0'}",
         "-Docm.ui=" + ("zh-CN" if cfg.get("ui_language") == "zh-CN" else "en"),   # OpenLauncher's panels in E-Sys
         f"-Docm.esysLanguage={esys_language_value(cfg.get('esys_language'))}",  # E-Sys's language, "" = its own  # Cheat Sheet Apply on untested versions
     ] + nashorn_options(d)
@@ -530,8 +518,7 @@ def launch(cfg=None):
              f"# E-Sys {esys_version(d) or '?'} in {d}, Java {java_major(d) or '?'}\n"
              f"# launch recipe: {spec['source']}; main class {spec['main']}; working folder {spec['cwd']}\n"
              + (f"# options in E-Sys.bat not used: {' '.join(spec['dropped'])}\n" if spec["dropped"] else "")
-             + (f"# {EXPERIMENTAL_LABEL}: on (standalone Nashorn from "
-                f"{os.path.dirname((nashorn_jars(cfg) or [NASHORN_DIR])[0])})\n"
+             + (f"# standalone Nashorn from {os.path.dirname((nashorn_jars(cfg) or [NASHORN_DIR])[0])}\n"
                 if java_major(d) > NASHORN_LAST else "")
              + (f"# launch options off: {', '.join(off)}\n" if off else "")
              + (f"# UI scale set in OpenLauncher: {ui_scale_value(cfg.get('esys_ui_scale'))}\n"
