@@ -7,6 +7,7 @@
 //
 // Loaded by tools.js. The FDL Editor is E-Sys's real module (same view object); this file only docks a pane next to it.
 (function (h) {
+  var tr = h.tr;
   var File = java.io.File;
   var Sw = javax.swing;
   var Awt = java.awt;
@@ -245,11 +246,23 @@
   }
 
   // ------------------------------------------------------------------ FDL editor access (E-Sys's own controller)
+  // The controller whose setValue(AttributeWrapper, value) sets a value like an edit by hand: the FDL module's
+  // FDLController up to E-Sys 25.x (getFDLController()); from 26.04 on, the FdlTreeController the FDL module
+  // (FdlEditorController) keeps in its private field fdlTreeController, with the same setValue.
   function fdlController() {
     var ctl = h.cls("com.bmw.esys.gui.control.EsysController");
     var inst = h.field(null, ctl, "instance").get(null);
     var mc = inst.getCachedModules().get("FDLEditor");
-    return mc ? mc.getFDLController() : null;
+    if (!mc) return null;
+    if (typeof mc.getFDLController === "function") return mc.getFDLController();
+    for (var c = mc.getClass(); c !== null; c = c.getSuperclass()) {
+      try {
+        var f = c.getDeclaredField("fdlTreeController");
+        f.setAccessible(true);
+        return f.get(mc);
+      } catch (eF) {}
+    }
+    return null;
   }
 
   function goTo(tree, node) {
@@ -330,23 +343,23 @@
     p.setMinimumSize(new Awt.Dimension(320, 100));
 
     var head = new Sw.JPanel(new Awt.GridBagLayout());
-    head.setBorder(Sw.BorderFactory.createTitledBorder("Cheat sheets (Open CAFD Map)"));
+    head.setBorder(Sw.BorderFactory.createTitledBorder(tr("Cheat sheets (Open CAFD Map)", "速查表（Open CAFD Map）")));
     var GBC = Awt.GridBagConstraints;
     function gbc(x, y, wx, w) {
       var c = new GBC(); c.gridx = x; c.gridy = y; c.weightx = wx; c.gridwidth = w || 1;
       c.fill = wx ? GBC.HORIZONTAL : GBC.NONE; c.anchor = GBC.WEST; c.insets = new Awt.Insets(2, 4, 2, 4); return c;
     }
-    var info = new Sw.JLabel("Load an NCD (or CAF) in the FDL editor on the left.");
+    var info = new Sw.JLabel(tr("Load an NCD (or CAF) in the FDL editor on the left.", "请在左侧 FDL 编辑器中加载 NCD（或 CAF）。"));
     var show = new Sw.JComboBox(Java.to(["Compatible", "All for this CAFD"], "java.lang.Object[]"));
     var sheetBox = new Sw.JComboBox();
     var search = new Sw.JTextField();
-    var refresh = new Sw.JButton("Refresh");
+    var refresh = new Sw.JButton(tr("Refresh", "刷新"));
     head.add(info, gbc(0, 0, 1, 4));
-    head.add(new Sw.JLabel("Show:"), gbc(0, 1, 0));
+    head.add(new Sw.JLabel(tr("Show:", "显示：")), gbc(0, 1, 0));
     head.add(show, gbc(1, 1, 0));
-    head.add(new Sw.JLabel("Sheet:"), gbc(2, 1, 0));
+    head.add(new Sw.JLabel(tr("Sheet:", "速查表：")), gbc(2, 1, 0));
     head.add(sheetBox, gbc(3, 1, 1));
-    head.add(new Sw.JLabel("Search:"), gbc(0, 2, 0));
+    head.add(new Sw.JLabel(tr("Search:", "搜索：")), gbc(0, 2, 0));
     head.add(search, gbc(1, 2, 1, 2));
     head.add(refresh, gbc(3, 2, 0));
     p.add(head, Awt.BorderLayout.NORTH);
@@ -400,7 +413,7 @@
     stepTable.setDefaultRenderer(java.lang.Object.class, statusRenderer(function (r) { return state.sel.results[r].status; }));
     stepTable.setSelectionMode(Sw.ListSelectionModel.SINGLE_SELECTION);
     var detail = new Sw.JLabel(" ");
-    var bGo = new Sw.JButton("Go to"), bApply = new Sw.JButton("Apply"), status = new Sw.JLabel(" ");
+    var bGo = new Sw.JButton(tr("Go to", "转到")), bApply = new Sw.JButton(tr("Apply", "应用")), status = new Sw.JLabel(" ");
     bGo.setToolTipText("Select this function in the FDL tree (the selected step, or the first one)");
     bApply.setToolTipText("Pick these values in the FDL editor (only the open NCD changes; save and code in E-Sys as usual)");
     if (h.applyEnabled === false) {                 // untested E-Sys version without "Try anyway"
@@ -498,8 +511,9 @@
   var split = null, lastCaf = null;
 
   function open() {
-    var ctl = Java.type("com.bmw.esys.gui.control.EsysController");
-    var inst = h.field(null, h.cls("com.bmw.esys.gui.control.EsysController"), "instance").get(null);
+    var ctlClass = h.cls("com.bmw.esys.gui.control.EsysController");     // EsysGUIController on E-Sys 26.04
+    var ctl = Java.type(ctlClass.getName());                             // static openModule(...) below
+    var inst = h.field(null, ctlClass, "instance").get(null);
     var frame = h.esysFrame();
     var curField = h.field(null, h.cls("com.bmw.esys.gui.control.EsysFrame"), "currentView");
     // Is E-Sys's FDL editor view (or our split around it) what's on screen? E-Sys's "current module" isn't enough: one
@@ -566,5 +580,8 @@
     }
   }
 
-  return { open: open, tick: tick, view: function () { return split; } };   // view: for the section's selection mark
+  return { open: open, tick: tick, view: function () { return split; },   // view: for the section's selection mark
+           // for tests (esys/test_apply.js): Apply's own steps on whatever CAFD the FDL editor shows
+           test: { findTree: findTree, indexCaf: indexCaf, applyStep: applyStep, applyCustom: applyCustom,
+                   fdlController: fdlController, tvalueHex: tvalueHex } };
 });

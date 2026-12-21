@@ -420,9 +420,10 @@ def transfer_match(idx, address, start, end, mask, hexes, rprint=None):
     return cand[0][0], vals
 
 
-def cache_layouts(dbs, ids):
+def cache_layouts(dbs, ids, one_fn=None):
     """Every layout of these CAFD ids in definition DBs -> {cid: {addr: {hash: [(key, codes, {rule prints})]}}}.
-    Versions that share a layout can still differ in their rules: each function keeps every print seen."""
+    Versions that share a layout can still differ in their rules: each function keeps every print seen. With one_fn
+    (a dict): one_fn[cid][(addr, hash)] gets the value codes of every version of each one-function layout."""
     out = defaultdict(lambda: defaultdict(dict))
     ids = sorted({i.upper() for i in ids})
     for db in dbs:
@@ -442,6 +443,8 @@ def cache_layouts(dbs, ids):
                 if cur is None:
                     return
                 h = layout_hash([f[0] for f in fs])
+                if one_fn is not None and len(fs) == 1:
+                    one_fn.setdefault(cur[0], {}).setdefault((cur[1], h), []).append(fs[0][1])
                 have = out[cur[0]][cur[1]]
                 if h not in have:
                     have[h] = [(k, cs, {p}) for k, cs, p in fs]
@@ -461,7 +464,11 @@ def cache_layouts(dbs, ids):
     return out
 
 
-def realign_cid(cid, layouts):
+# SYSTEM datagroups PSdZ finds by name (build_defdb.protect_system): never borrowed from E-Sys Plus by address
+SYSTEM_NAMES = {"TL_ID", "CAF_ID", "SIGNATURE"}
+
+
+def realign_cid(cid, layouts, one_fn=None):
     """raw\\<id> (E-Sys Plus by index: dumped layouts) + raw\\byindex\\<id> (E-Sys Plus's references read by index)
     + this CAFD id's layouts (cache_layouts) -> transferred\\<id>: each reference's names on the layout it was made
     for. -> Counter of what happened."""
@@ -573,6 +580,52 @@ def realign_cid(cid, layouts):
                 for x, vn in vs:
                     e["V"][k + (x,)] = vn
                 n["layout functions named"] += 1
+    # One-function groups (2026-12-14): E-Sys Plus names function 0 by index and can't shift a name inside a group with
+    # one function. Such a layout gets the reference's name when every version of it in the DBs has at least one value
+    # code the reference names (E-Sys Plus names values by value, so every version's read shows a named value).
+    # Measured against BMW's own names: 779 layouts, 0 wrong; without the every-version check (no value named) 96%.
+    # Or, without a shared value, when the reference's field has this field's shape: one function, and every value it
+    # names is exactly as long as this field (BMW changes the presets of a data table between versions, not the
+    # table). Measured: 59 layouts, 0 wrong (000043AF Lmm1 016_020_000: 82 presets, none named, 252 bytes both).
+    # Only fields longer than one byte (data tables): a one-byte value such as 00 or 01 matches any setting, and a
+    # reused address then borrowed another group's names (00003860 3002-3004 got TL_ID / CAF_ID / SIGNATURE).
+    # build_defdb.apply_transferred and the agent take a packaged layout's name in such a group.
+    cand = defaultdict(set)
+    for (a, ref), x in sorted(byidx.items()):
+        if not one_fn or set(x["N"]) != {0} or a not in layouts or placeholder(x["N"][0]):
+            continue
+        if x["N"][0].upper() in SYSTEM_NAMES or (x["H"] or "").upper() in SYSTEM_NAMES:
+            continue
+        vnames = {c: nm for c, nm in x["P"].get(0, {}).items() if nm}
+        lengths = {len(c) // 2 for c in vnames}
+        for h, fs in layouts[a].items():
+            vcs = one_fn.get((a, h))
+            if len(fs) != 1 or fs[0][0][1] <= fs[0][0][0] or not vcs:
+                continue
+            same_shape = lengths == {fs[0][0][1] - fs[0][0][0] + 1}
+            if not same_shape and not all(set(cs) & set(vnames) for cs in vcs):
+                continue
+            codes = set().union(*vcs)
+            cand[(a, h)].add((x["N"][0], tuple(sorted((c, vnames[c]) for c in codes if c in vnames)), x["H"] or ""))
+    for (a, h), got in sorted(cand.items()):
+        if len({g[0].upper() for g in got}) != 1:
+            n["one-function layouts two references name differently"] += 1
+            continue
+        k = layouts[a][h][0][0]
+        e = out[(a, h)]
+        if k in e["F"]:
+            continue
+        fname, _vs, gname = sorted(got)[0]
+        e["F"][k] = fname
+        vals = defaultdict(set)                          # references may name different presets: keep the ones
+        for g in got:                                    # they don't contradict each other on
+            for c, vn in g[1]:
+                vals[c].add(vn)
+        for c, vns in sorted(vals.items()):
+            if len(vns) == 1:
+                e["V"][k + (c,)] = next(iter(vns))
+        e["G"] = e["G"] or gname or None
+        n["one-function layouts named by value evidence"] += 1
     out = {k: e for k, e in out.items() if e["G"] or e["F"]}
     p = os.path.join(TRANSFERRED_DIR, f"{cid.upper()}.tsv.gz")
     if out or raw_fb:
@@ -599,10 +652,11 @@ def same_neighbourhood(T, t, R, r):
 def realign(dbs, ids=None):
     ids = [i.upper() for i in ids] if ids else sorted({os.path.basename(p)[:8].upper() for d in (RAW_DIR, BYINDEX_DIR)
                                                       for p in glob.glob(os.path.join(d, "*.tsv.gz"))})
-    layouts = cache_layouts(dbs, ids)
+    one_fn = {}
+    layouts = cache_layouts(dbs, ids, one_fn)
     total = Counter()
     for cid in ids:
-        total += realign_cid(cid, layouts.get(cid, {}))
+        total += realign_cid(cid, layouts.get(cid, {}), one_fn.get(cid, {}))
         vet(cid)
     print(f"realigned E-Sys Plus names of {len(ids)} CAFD ids: " + ", ".join(f"{v} {k}" for k, v in total.items()))
 
